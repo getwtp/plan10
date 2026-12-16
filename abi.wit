@@ -17,19 +17,29 @@ interface abi {
     /// the display — all handles.
     type handle = u32;
 
-    /// The error codes the standard names. Every call reports failure as one
-    /// of these, negated in the draft's C signatures (`-EACCES`, `-ENOTSUP`,
-    /// `-EPERM`); the draft names no other code and fixes no numeric values.
+    /// The error codes. Every call reports failure as one of these; the
+    /// draft's C signatures negate them (`-EACCES`).
+    ///
+    /// The numbers are the Linux numbers, taken verbatim: every libc port
+    /// gets these for free and inventing a table buys nothing.
     enum errno {
-        /// The name was not granted to this app, or the app may not perform
-        /// the requested verb on this handle.
-        eacces,
-        /// The verb is not supported: an `ioctl` op the owning protocol does
-        /// not implement. This is reported, never trapped.
-        enotsup,
-        /// The request would give the callee more capabilities than the
+        /// `1` — the request would give the callee more capabilities than the
         /// caller holds.
         eperm,
+        /// `11` — the call would block.
+        eagain,
+        /// `13` — the name was not granted to this app, or the app may not
+        /// perform the requested verb on this handle.
+        eacces,
+        /// `22` — the payload is malformed: a length that does not match its
+        /// contents.
+        einval,
+        /// `38` — the host does not implement this verb at all.
+        enosys,
+        /// `95` — the op is not supported: an `ioctl` op the protocol that
+        /// owns the handle does not implement. This is reported, never
+        /// trapped.
+        enotsup,
     }
 
     /// One entry of the `poll` array.
@@ -42,33 +52,38 @@ interface abi {
         revents: u32,
     }
 
-    /// The op argument of `ioctl`. The draft's C signature is
-    /// `unsigned long op`, so the wire value is an unsigned integer, and an
-    /// app may send any value: the set of ops is open, because every op is
-    /// defined by the protocol that owns the handle it is sent to.
-    type ioctl-op = u64;
+    /// An `ioctl` op code. `u32`: the high 16 bits are a namespace, the low
+    /// 16 the operation within it.
+    ///
+    /// | namespace | owner | ops |
+    /// |---|---|---|
+    /// | `0x0000` | kernel, reserved | empty in v1 |
+    /// | `0x0001` | `file v1` | `mkdir` 1, `lseek` 2, `stat` 3 |
+    /// | `0x0002` | `display v1` | `create-window` 1, `commit-frame` 2, `set-title` 3, `destroy-window` 4 |
+    ///
+    /// A namespace is claimed by publishing the protocol that fills it. The
+    /// kernel interprets none of these; the provider that owns the handle
+    /// does.
+    type ioctl-op = u32;
 
-    /// The `ioctl` ops the standard names, as a registry of names only.
-    ///
-    /// Each is owned by the protocol that owns the handle it is sent to,
-    /// never by the kernel, which does not dispatch on or interpret this
-    /// value. The two display ops are `display v1`'s and their payloads are
-    /// in `display.wit`; the draft does not name the protocol that owns the
-    /// file ops (`mkdir`, `lseek`, `stat`).
-    ///
-    /// The draft fixes neither their numeric values nor an encoding for
-    /// turning these names into `ioctl-op` values.
+    /// The ops the standard names, with their codes. WIT has no constant
+    /// declarations, so the code rides in the documentation of each case
+    /// rather than in a generated symbol.
     enum named-ioctl-op {
-        /// Create a directory.
+        /// `0x00010001` — create a directory (`file v1`).
         mkdir,
-        /// Reposition within a handle.
+        /// `0x00010002` — reposition within a file (`file v1`).
         lseek,
-        /// Metadata of a file.
+        /// `0x00010003` — metadata of a file (`file v1`).
         stat,
-        /// Open a window on a display handle.
+        /// `0x00020001` — open a window (`display v1`).
         create-window,
-        /// Commit a frame to a display handle.
+        /// `0x00020002` — commit a frame (`display v1`).
         commit-frame,
+        /// `0x00020003` — set the window title (`display v1`).
+        set-title,
+        /// `0x00020004` — destroy the window (`display v1`).
+        destroy-window,
     }
 
     /// Open a handle to the object named by `name`.
@@ -112,8 +127,8 @@ interface abi {
     /// owned and laid out by the protocol that owns this handle; the result
     /// is the op's reply as bytes, possibly empty.
     ///
-    /// An op the owning protocol does not implement returns `-ENOTSUP`
-    /// rather than trapping.
+    /// An op the protocol that owns the handle does not implement returns
+    /// `-ENOTSUP` rather than trapping.
     ioctl: func(h: handle, op: ioctl-op, arg: list<u8>) -> result<list<u8>, errno>;
 
     /// Start the app named by `name` with `argv`, and return a handle to the

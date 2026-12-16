@@ -1,0 +1,24 @@
+// `file v1` — the protocol on a `file:` handle.
+//
+// Whatever serves the `file:` name scheme implements `file v1`: a host's own
+// filesystem service, a mount, or anything else that answers that name. The
+// protocol is owned by the provider serving the handle, not by the kernel,
+// which interprets no op.
+//
+// 0.1.0: nothing is 1.0 until a second implementer passes conformance.
+
+package plan10:file@0.1.0;
+
+/// The three ops of `file v1`, as `ioctl` codes in the file namespace
+/// `0x0001`. Payload shapes are not specified yet.
+interface file {
+    /// The file ops, with their codes.
+    enum op {
+        /// `0x00010001` — create a directory.
+        mkdir,
+        /// `0x00010002` — reposition within a file.
+        lseek,
+        /// `0x00010003` — metadata of a file.
+        stat,
+    }
+}

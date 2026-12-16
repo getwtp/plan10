@@ -8,8 +8,9 @@
   "required": ["schema", "id", "version", "guest", "needs", "caps", "instancing", "entry"],
   "properties": {
     "schema": {
-      "description": "The manifest schema this document conforms to.",
-      "type": "string"
+      "description": "The manifest schema version.",
+      "type": "integer",
+      "const": 1
     },
     "id": {
       "description": "The app's identifier.",

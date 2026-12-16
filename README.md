@@ -15,10 +15,12 @@ Seven entry points. That is the whole ABI.
 | `write` | `int write(int h, const void *buf, int len)` | writes bytes to the handle |
 | `poll` | `int poll(struct pollfd *fds, int n, int ms)` | readiness on any handle |
 | `close` | `int close(int h)` | releases the handle |
-| `ioctl` | `int ioctl(int h, unsigned long op, void *arg)` | protocol verbs: everything else |
+| `ioctl` | `int ioctl(int h, uint32_t op, void *arg)` | protocol verbs: everything else |
 | `spawn` | `int spawn(const char *name, char **argv)` | returns a handle to the child's control channel |
 
 `ioctl` is where a small kernel stays small honestly: `mkdir`, `lseek`, `stat`, "create a window", "commit a frame" are all ops on a handle, defined by the protocol that owns that handle, never by the kernel.
+
+An op code is `u32`: the high 16 bits are a namespace, the low 16 the operation. `0x0001` is `file v1`, `0x0002` is `display v1`, and `0x0000` is reserved for the kernel and empty in v1.
 
 `open` takes a name, and the broker resolves it against the app's grants:
 
@@ -51,12 +53,13 @@ Six checks. If a host passes them, everything written against this document runs
 
 ## Status
 
-Draft v0.3, extracted from the Plan 10 design draft of 2026-12-15. Nothing is implemented, and no host is conformant yet.
+Draft v0.3, extracted from the Plan 10 design draft of 2026-12-15, with the draft's open questions ruled on. Nothing is implemented, and no host is conformant yet. Every package here is 0.1.0: nothing is 1.0 until a second implementer passes conformance.
 
 ## Files
 
 - `abi.wit` — the seven calls, the handle type, the error codes, and the `ioctl` ops the standard names.
 - `display.wit` — the `display v1` protocol: five ops and their payload shapes.
+- `file.wit` — the `file v1` protocol: three ops on a `file:` handle.
 - `manifest.schema.json` — JSON Schema for the package manifest.
 - `conformance.md` — the six checks, what each proves, and how to test them without this code.
 - `STATUS.md` — the open questions the draft leaves unanswered.

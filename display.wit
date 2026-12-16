@@ -10,59 +10,90 @@
 // An HTML app is not a special case: it is a document hosted by the webview
 // app, a wasm app that ships with the system, holds `svc:webview`, and turns a
 // page into `display v1` frames and input events.
+//
+// 0.1.0: nothing is 1.0 until a second implementer passes conformance.
 
-package plan10:display@1.0.0;
+package plan10:display@0.1.0;
 
-/// The five ops of `display v1`, as payload shapes. This interface publishes
-/// layouts, not linkable functions.
+/// The five ops of `display v1`, as payload shapes, with their `ioctl` codes
+/// in the display namespace `0x0002`. This interface publishes layouts, not
+/// linkable functions.
+///
+/// The window is the handle: `create-window` returns the handle it was sent
+/// on, and `set-title` and `destroy-window` carry no window id.
 interface display {
-    /// The `create-window` payload. The draft writes it as
-    /// `struct win { .w = 800, .h = 600, .title = "editor" }`.
+    /// `0x00020001` — `create-window`, an `ioctl` on the display handle.
+    ///
+    /// Wire payload: `u32 width`, `u32 height`, `u32 title_len`, then
+    /// `title_len` UTF-8 bytes. No padding.
     record create-window {
-        w: u32,
-        h: u32,
+        width: u32,
+        height: u32,
         title: string,
     }
 
-    /// The `commit-frame` payload: pixels.
+    /// `0x00020002` — `commit-frame`: one `write` to the display handle.
     ///
-    /// The draft allows the pixels to be shared memory or `write`d, and does
-    /// not name a pixel format, a stride, or a size.
-    type frame = list<u8>;
+    /// Wire payload: `u32 width`, `u32 height`, `u32 byte_len`, then
+    /// `byte_len` pixels. RGBA8, bytes in the order R, G, B, A, stride
+    /// `width * 4`, straight (unpremultiplied) alpha, sRGB. `byte_len` must
+    /// equal `width * height * 4`; anything else is `EINVAL` (22).
+    record commit-frame {
+        width: u32,
+        height: u32,
+        pixels: list<u8>,
+    }
 
-    /// The `set-title` payload.
+    /// `0x00020003` — `set-title`, an `ioctl` on the display handle.
+    ///
+    /// Wire payload: `u32 title_len`, then `title_len` UTF-8 bytes.
     record set-title {
         title: string,
     }
 
-    /// The four input event kinds the draft names.
-    enum input-kind {
-        /// Key.
-        key,
-        /// Pointer.
-        pointer,
-        /// Resize.
-        resize,
-        /// Focus.
-        focus,
-    }
-
-    /// One input event, read from the display handle. The draft reads events
-    /// into a 64-byte buffer (`char ev[64]; read(d, ev, sizeof ev);`) and names
-    /// the four kinds; it does not fix the per-kind field layout.
+    /// One input event: one 32-byte record read from the display handle.
+    ///
+    /// Wire layout: `u8 kind`, `u8 mods`, `u16 reserved`, `u32 a`, `u32 b`,
+    /// `i32 c`, `i32 d`, `u64 timestamp_us`, `u32 reserved2`. The reserved
+    /// fields are written zero and ignored on read.
     record input-event {
         kind: input-kind,
-        bytes: list<u8>,
+        /// Bitfield: bit 0 shift, 1 control, 2 alt, 3 meta.
+        mods: u8,
+        reserved: u16,
+        /// Meaning depends on `kind`.
+        a: u32,
+        /// Meaning depends on `kind`.
+        b: u32,
+        /// Meaning depends on `kind`.
+        c: s32,
+        /// Meaning depends on `kind`.
+        d: s32,
+        timestamp-us: u64,
+        reserved2: u32,
+    }
+
+    /// The four event kinds.
+    enum input-kind {
+        /// 1 — key: `a` is a Unicode code point, `b` is 0 or 1 for repeat.
+        key,
+        /// 2 — pointer: `a` is the button (0 motion, 1 left, 2 middle,
+        /// 3 right), `b` is the wheel delta, `c`/`d` are x/y.
+        pointer,
+        /// 3 — resize: `a` is width, `b` is height.
+        resize,
+        /// 4 — focus: `a` is 1 focused, 0 blurred.
+        focus,
     }
 
     // How each op travels on the display handle:
     //
-    //   create-window   ioctl op, `create-window` payload
-    //   commit-frame    written to the handle, `frame` payload
-    //   input-event     read from the handle as `input-event` records
-    //   set-title       ioctl op, `set-title` payload
-    //   destroy-window  ioctl op, no payload; the draft names the op and
-    //                   no fields
+    //   0x00020001  create-window   ioctl, `create-window` payload
+    //   0x00020002  commit-frame    written to the handle, `commit-frame`
+    //                               payload
+    //   0x00020003  set-title       ioctl, `set-title` payload
+    //   0x00020004  destroy-window  ioctl, no payload
+    //   —           input-event     read from the handle, 32-byte records
     //
-    // An op the server does not implement returns -ENOTSUP.
+    // An op the server does not implement returns -ENOTSUP (95).
 }

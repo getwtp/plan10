@@ -1,0 +1,68 @@
+// `display v1` — the only protocol the standard defines, and only because any
+// client must drive any server. Five ops, all `ioctl`/`write` payloads.
+//
+// There is no display *API* to link against: there are bytes with a published
+// layout. A client reaches the server with `open("svc:display")`; input events
+// come back from that handle with `read`, and frames and window ops go out on
+// it. Everything else — toolkits, decorations, tiling, animations, X11,
+// Wayland — is an app's business.
+//
+// An HTML app is not a special case: it is a document hosted by the webview
+// app, a wasm app that ships with the system, holds `svc:webview`, and turns a
+// page into `display v1` frames and input events.
+
+package plan10:display@1.0.0;
+
+/// The five ops of `display v1`, as payload shapes. This interface publishes
+/// layouts, not linkable functions.
+interface display {
+    /// The `create-window` payload. The draft writes it as
+    /// `struct win { .w = 800, .h = 600, .title = "editor" }`.
+    record create-window {
+        w: u32,
+        h: u32,
+        title: string,
+    }
+
+    /// The `commit-frame` payload: pixels.
+    ///
+    /// The draft allows the pixels to be shared memory or `write`d, and does
+    /// not name a pixel format, a stride, or a size.
+    type frame = list<u8>;
+
+    /// The `set-title` payload.
+    record set-title {
+        title: string,
+    }
+
+    /// The four input event kinds the draft names.
+    enum input-kind {
+        /// Key.
+        key,
+        /// Pointer.
+        pointer,
+        /// Resize.
+        resize,
+        /// Focus.
+        focus,
+    }
+
+    /// One input event, read from the display handle. The draft reads events
+    /// into a 64-byte buffer (`char ev[64]; read(d, ev, sizeof ev);`) and names
+    /// the four kinds; it does not fix the per-kind field layout.
+    record input-event {
+        kind: input-kind,
+        bytes: list<u8>,
+    }
+
+    // How each op travels on the display handle:
+    //
+    //   create-window   ioctl op, `create-window` payload
+    //   commit-frame    written to the handle, `frame` payload
+    //   input-event     read from the handle as `input-event` records
+    //   set-title       ioctl op, `set-title` payload
+    //   destroy-window  ioctl op, no payload; the draft names the op and
+    //                   no fields
+    //
+    // An op the server does not implement returns -ENOTSUP.
+}

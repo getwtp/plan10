@@ -1,0 +1,129 @@
+// Plan 10 ABI — seven entry points. That is the whole ABI.
+//
+// Everything is a handle. The kernel does six things and understands none of
+// them. A handle is an index into the app's table; what a handle means is
+// decided by a protocol on top, not by the kernel. The kernel routes bytes
+// and refuses what was not granted.
+//
+// Draft, extracted from the Plan 10 design draft (v0.3, 2026-12-15).
+// Nothing is implemented and no host is conformant.
+
+package plan10:abi@0.1.0;
+
+/// The seven calls. An app is a wasm module started with `argv` and a handle
+/// table of what it was granted; it calls these and nothing else exists.
+interface abi {
+    /// A handle: an index into the app's table. Files, sockets, other apps,
+    /// the display — all handles.
+    type handle = u32;
+
+    /// The error codes the standard names. Every call reports failure as one
+    /// of these, negated in the draft's C signatures (`-EACCES`, `-ENOTSUP`,
+    /// `-EPERM`); the draft names no other code and fixes no numeric values.
+    enum errno {
+        /// The name was not granted to this app, or the app may not perform
+        /// the requested verb on this handle.
+        eacces,
+        /// The verb is not supported: an `ioctl` op the owning protocol does
+        /// not implement. This is reported, never trapped.
+        enotsup,
+        /// The request would give the callee more capabilities than the
+        /// caller holds.
+        eperm,
+    }
+
+    /// One entry of the `poll` array.
+    record pollfd {
+        /// The handle to test for readiness.
+        h: handle,
+        /// The events of interest.
+        events: u32,
+        /// The events that are ready, filled in by the host.
+        revents: u32,
+    }
+
+    /// The op argument of `ioctl`. The draft's C signature is
+    /// `unsigned long op`, so the wire value is an unsigned integer, and an
+    /// app may send any value: the set of ops is open, because every op is
+    /// defined by the protocol that owns the handle it is sent to.
+    type ioctl-op = u64;
+
+    /// The `ioctl` ops the standard names, as a registry of names only.
+    ///
+    /// Each is owned by the protocol that owns the handle it is sent to,
+    /// never by the kernel, which does not dispatch on or interpret this
+    /// value. The two display ops are `display v1`'s and their payloads are
+    /// in `display.wit`; the draft does not name the protocol that owns the
+    /// file ops (`mkdir`, `lseek`, `stat`).
+    ///
+    /// The draft fixes neither their numeric values nor an encoding for
+    /// turning these names into `ioctl-op` values.
+    enum named-ioctl-op {
+        /// Create a directory.
+        mkdir,
+        /// Reposition within a handle.
+        lseek,
+        /// Metadata of a file.
+        stat,
+        /// Open a window on a display handle.
+        create-window,
+        /// Commit a frame to a display handle.
+        commit-frame,
+    }
+
+    /// Open a handle to the object named by `name`.
+    ///
+    /// The broker resolves `name` against the app's grants and returns a
+    /// handle, or `-EACCES`. Names an app may use:
+    ///
+    /// - `file:/data/save.db` — a file in the app's own storage bucket
+    /// - `tcp:example.com:443` — a TCP stream through whatever adapter the
+    ///   host has
+    /// - `svc:display` — the installed display server (a running app)
+    /// - `svc:fs` — the installed filesystem service, for mounts and
+    ///   user-picked directories
+    /// - `chan:<token>` — a channel another app handed over
+    ///
+    /// No name is guessable and no name is global. An app knows a name only
+    /// because its manifest declared it or another app passed it a token.
+    ///
+    /// The flags argument is an `int` in the draft; its encoding is not
+    /// specified. The draft shows `O_RDWR` only.
+    open: func(name: string, %flags: u32) -> result<handle, errno>;
+
+    /// Read from a handle. Returns the bytes read; an empty list is end of
+    /// stream (the draft's `0 = end`), and failure is an error rather than a
+    /// short count.
+    read: func(h: handle, len: u32) -> result<list<u8>, errno>;
+
+    /// Write to a handle. Returns the number of bytes written.
+    write: func(h: handle, buf: list<u8>) -> result<u32, errno>;
+
+    /// Readiness on any handle. `fds` carries the handles to test and `ms` is
+    /// the timeout (the draft's `-1` meaning no timeout); the result is the
+    /// number of handles with events ready. Readiness is filled into
+    /// `revents`. The draft shows `POLLIN` only and fixes no event encoding.
+    poll: func(fds: list<pollfd>, ms: s32) -> result<u32, errno>;
+
+    /// Release a handle and its slot in the app's table.
+    close: func(h: handle) -> result<_, errno>;
+
+    /// Protocol verbs: everything else. `arg` is the op's payload as bytes,
+    /// owned and laid out by the protocol that owns this handle; the result
+    /// is the op's reply as bytes, possibly empty.
+    ///
+    /// An op the owning protocol does not implement returns `-ENOTSUP`
+    /// rather than trapping.
+    ioctl: func(h: handle, op: ioctl-op, arg: list<u8>) -> result<list<u8>, errno>;
+
+    /// Start the app named by `name` with `argv`, and return a handle to the
+    /// child's control channel. A child never gets more capabilities than its
+    /// parent: a package requesting more than the caller holds is refused
+    /// with `-EPERM`.
+    spawn: func(name: string, argv: list<string>) -> result<handle, errno>;
+}
+
+/// A host provides the interface; an app imports it.
+world app {
+    import abi;
+}

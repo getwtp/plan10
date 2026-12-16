@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plan10/manifest-v1",
+  "title": "Plan 10 package manifest",
+  "description": "The manifest of a Plan 10 app package. A package is app.wasm, manifest.json and a detached signature over the package digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "version", "guest", "needs", "caps", "instancing", "entry"],
+  "properties": {
+    "schema": {
+      "description": "The manifest schema this document conforms to.",
+      "type": "string"
+    },
+    "id": {
+      "description": "The app's identifier.",
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "description": "The app's version.",
+      "type": "string",
+      "minLength": 1
+    },
+    "guest": {
+      "description": "The guest kind. An app is a wasm module.",
+      "const": "wasm"
+    },
+    "needs": {
+      "description": "The dependencies the host resolves at launch, e.g. app.filesystem@^1. Each is a service the app reaches with open(\"svc:...\").",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "caps": {
+      "description": "The names an app may open, e.g. file:own, tcp:*, svc:display. The user grants them at install; the broker enforces them per open. Grants bind to the publisher's signing key, not to a name.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "instancing": {
+      "description": "The only lifecycle choice a dependency makes: singleton, or multi.",
+      "enum": ["singleton", "multi"]
+    },
+    "entry": {
+      "description": "The package's entry point.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

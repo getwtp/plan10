@@ -69,6 +69,9 @@ interface display {
         c: s32,
         /// Meaning depends on `kind`.
         d: s32,
+        /// Monotonic microseconds from the host's boot epoch. Never
+        /// wall-clock, and never required to share an epoch with another
+        /// app's clock.
         timestamp-us: u64,
         reserved2: u32,
     }
@@ -78,7 +81,10 @@ interface display {
         /// 1 — key: `a` is a Unicode code point, `b` is 0 or 1 for repeat.
         key,
         /// 2 — pointer: `a` is the button (0 motion, 1 left, 2 middle,
-        /// 3 right), `b` is the wheel delta, `c`/`d` are x/y.
+        /// 3 right), `b` is the vertical wheel delta in device pixels where
+        /// positive means content moves down (scroll toward the end), and
+        /// `c`/`d` are x/y in window-local device pixels with the origin at
+        /// the window's top-left, unaffected by device pixel ratio.
         pointer,
         /// 3 — resize: `a` is width, `b` is height.
         resize,

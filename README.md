@@ -20,7 +20,7 @@ Seven entry points. That is the whole ABI.
 
 `ioctl` is where a small kernel stays small honestly: `mkdir`, `lseek`, `stat`, "create a window", "commit a frame" are all ops on a handle, defined by the protocol that owns that handle, never by the kernel.
 
-An op code is `u32`: the high 16 bits are a namespace, the low 16 the operation. `0x0001` is `file v1`, `0x0002` is `display v1`, and `0x0000` is reserved for the kernel and empty in v1.
+An op code is `u32`: the high 16 bits are a namespace, the low 16 the operation. `0x0001` is `file v1`, `0x0002` is `display v1`, and `0x0000` is reserved for the kernel and empty in v1. `ioctl-codes.json` is the normative registry of every code; the doc comments in `abi.wit` mirror it, so codegen reads the JSON and never parses a comment.
 
 `open` takes a name, and the broker resolves it against the app's grants:
 
@@ -60,6 +60,7 @@ Draft v0.3, extracted from the Plan 10 design draft of 2026-12-15, with the draf
 - `abi.wit` — the seven calls, the handle type, the error codes, and the `ioctl` ops the standard names.
 - `display.wit` — the `display v1` protocol: five ops and their payload shapes.
 - `file.wit` — the `file v1` protocol: three ops on a `file:` handle.
+- `ioctl-codes.json` — the normative registry of ioctl codes: namespaces and every op.
 - `manifest.schema.json` — JSON Schema for the package manifest.
 - `conformance.md` — the six checks, what each proves, and how to test them without this code.
 - `STATUS.md` — the open questions the draft leaves unanswered.

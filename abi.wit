@@ -5,6 +5,10 @@
 // decided by a protocol on top, not by the kernel. The kernel routes bytes
 // and refuses what was not granted.
 //
+// The normative source for ioctl op codes is ioctl-codes.json; the doc
+// comments here mirror it, so codegen reads one machine-readable file
+// instead of parsing comments.
+//
 // Draft, extracted from the Plan 10 design draft (v0.3, 2026-12-15).
 // Nothing is implemented and no host is conformant.
 
@@ -34,11 +38,11 @@ interface abi {
         /// `22` — the payload is malformed: a length that does not match its
         /// contents.
         einval,
-        /// `38` — the host does not implement this verb at all.
+        /// `38` — the host does not implement the operation at all.
         enosys,
-        /// `95` — the op is not supported: an `ioctl` op the protocol that
-        /// owns the handle does not implement. This is reported, never
-        /// trapped.
+        /// `95` — the handle's provider has the mechanism but not this
+        /// operation: an `ioctl` op the protocol that owns the handle does
+        /// not implement. This is reported, never trapped.
         enotsup,
     }
 
@@ -63,7 +67,7 @@ interface abi {
     ///
     /// A namespace is claimed by publishing the protocol that fills it. The
     /// kernel interprets none of these; the provider that owns the handle
-    /// does.
+    /// does. The codes are normative in `ioctl-codes.json`.
     type ioctl-op = u32;
 
     /// The ops the standard names, with their codes. WIT has no constant

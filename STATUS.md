@@ -20,14 +20,14 @@ Verbatim, each with a line on where it stands.
 
 ## Ruled on 2026-12-16
 
-`schema` is the integer `1` and required. `ioctl` codes are `u32`: namespace in the high 16 bits, op in the low 16; `0x0000` is the kernel and empty in v1, `0x0001` is `file v1`, `0x0002` is `display v1`. The file ops belong to whatever serves `file:` (`file.wit`). The window is the handle. A child may request a specialization of a grant it holds and never a generalization. errno values are the Linux numbers. `commit-frame`, `input-event` and `create-window` payloads are pinned in `display.wit`.
+`schema` is the integer `1` and required. `ioctl` codes are `u32`: namespace in the high 16 bits, op in the low 16; `0x0000` is the kernel and empty in v1, `0x0001` is `file v1`, `0x0002` is `display v1`; `ioctl-codes.json` is the normative registry. The file ops belong to whatever serves `file:` (`file.wit`). The window is the handle. A child may request a specialization of a grant it holds and never a generalization. errno values are the Linux numbers; `ENOSYS` is the host lacking the operation, `ENOTSUP` the provider lacking it on this handle. `commit-frame`, `input-event` and `create-window` payloads are pinned in `display.wit`, with event timestamps monotonic from the host's boot epoch and pointer coordinates window-local device pixels.
 
-## Still ambiguous
+## For Oliver
 
-- WIT has no constant declarations, so the op codes live in doc comments and generated bindings will not carry them.
-- `file v1`'s three ops have codes but no payload shapes.
-- `timestamp_us` has no stated clock domain.
-- Pointer `c`/`d` have no stated coordinate space, and the wheel delta in `b` has no unit or sign.
-- There is no event kind for composed text, so IME text has nowhere to go in the four kinds.
-- A frame is always a full window; there are no damage rectangles.
-- `ENOSYS` versus `ENOTSUP` is drawn as "the host lacks the verb" versus "the protocol lacks the op", a boundary the draft does not draw.
+Three design items, each with the tradeoff that makes it a decision rather than an erratum.
+
+- **Composed text and IME.** A key event carries one code point and no preedit, so an input method cannot be driven: the choice is a fifth event kind for composition, or a text-input op where the client declares its caret and gets committed runs back. The first is smaller and cannot express preedit; the second can, and puts an editor's state in the protocol.
+- **Damage rectangles versus full-window commits.** Every frame today is a full `width * height * 4` write. Damage rectangles cut bandwidth by an order of magnitude for a text editor and add a per-frame list, a scrolling rule, and a state question for whoever composites.
+- **`file v1` op payloads.** `mkdir`, `lseek` and `stat` have codes and nothing else: `stat` needs a struct shape, which decides what the standard thinks a file's metadata is, and `lseek`'s whence set is a design statement about sparse and append-only files.
+
+Reserved for a later revision, not to be overloaded into v1: horizontal wheel and binary input on the pointer's `b`, and touch contacts.

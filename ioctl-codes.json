@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "namespaces": {
+    "0x0000": "kernel",
+    "0x0001": "file",
+    "0x0002": "display"
+  },
+  "ops": {
+    "0x00010001": "mkdir",
+    "0x00010002": "lseek",
+    "0x00010003": "stat",
+    "0x00020001": "create-window",
+    "0x00020002": "commit-frame",
+    "0x00020003": "set-title",
+    "0x00020004": "destroy-window"
+  }
+}
